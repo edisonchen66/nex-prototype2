@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NEX – MVP Prototype v3.9</title>
+  <style>
+    :root{
+      --bg:#0b0c10;--panel:#11131a;--border:#253044;--muted:#a7b0c2;--text:#f2f5f9;--accent:#ffd400;--good:#22c55e;--danger:#ef4444;--radius:16px;--shadow:0 10px 25px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#1b1f2a,var(--bg));color:var(--text);font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial}
+    a{color:inherit;text-decoration:none}
+    /* Layout */
+    .shell{display:grid; grid-template-columns: 260px 1fr; height:100vh}
+    .sidebar{background:linear-gradient(180deg,#151a2b,var(--panel)); border-right:1px solid var(--border); padding:16px; position:sticky; top:0; height:100vh}
+    .brand{display:flex; align-items:center; gap:10px; font-weight:800; letter-spacing:.4px;}
+    .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#ffef88 60%); display:grid; place-items:center; color:#111; font-weight:900}
+    .nav{margin-top:16px; display:grid; gap:8px}
+    .nav a{padding:12px 14px; border-radius:12px; border:1px solid #334055; background:#1b2333; display:flex; align-items:center; gap:10px; font-weight:600; box-shadow:0 1px 0 #0007}
+    .nav a.active, .nav a:hover{background:#23304a; border-color:#3a4b67}
+    .sidebar .cta{position:absolute; left:16px; right:16px; bottom:16px}
+
+    .topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--border); background:rgba(11,12,16,.5); backdrop-filter:blur(8px); position:sticky; top:0; z-index:5}
+    .section{padding:18px}
+
+    .badge{font-size:12px; padding:4px 8px; border-radius:8px; background:#1a1f2a; border:1px solid var(--border)}
+    .muted{color:var(--muted)}
+
+    /* Cards + horizontal list */
+    .card{background:linear-gradient(180deg,#182035,#121722); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px}
+    .hlist{display:flex; gap:12px; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x mandatory}
+    .hitem{min-width:360px; display:flex; gap:12px; padding:12px; border:1px solid var(--border); border-radius:12px; background:#0f1320; scroll-snap-align:start}
+    .thumb{width:64px; height:64px; border-radius:10px; background-size:cover; background-position:center; flex:0 0 64px}
+
+    /* Player */
+    .player{display:grid; grid-template-columns: 1fr 340px; gap:14px}
+    @media(max-width:1100px){.player{grid-template-columns:1fr}}
+    .screen{aspect-ratio:16/9; background:linear-gradient(135deg,#09101e,#0f1a2e); border:1px solid var(--border); border-radius:14px; position:relative; overflow:hidden; display:grid; place-items:center; font-weight:800}
+    .controls{display:flex; align-items:center; gap:10px; margin-top:10px}
+    .progress{flex:1; height:10px; background:#28324a; border-radius:999px; overflow:hidden}
+    .progress>span{display:block; height:100%; width:28%; background:linear-gradient(90deg,var(--accent),#ffb703)}
+    .chapters{border:1px solid var(--border); border-radius:14px; background:#0f1320}
+    .chapter{display:flex; gap:10px; align-items:center; padding:12px; border-bottom:1px solid var(--border)}
+    .chapter:last-child{border-bottom:none}
+    .lock{font-size:12px; padding:2px 6px; border-radius:6px; background:#2f3646; border:1px solid #3d4961}
+    .lock.locked{background:#43161a; border-color:#7f1d1d; color:#fecaca}
+    .lock.unlocked{background:#183225; border-color:#14532d; color:#bbf7d0}
+    .check{font-size:12px; padding:2px 6px; border-radius:6px; background:#223026; border:1px solid #2e5436; color:#d1f7d6; margin-right:8px}
+    .check.off{background:#2f3646; border-color:#3d4961; color:#cbd5e1}
+    .courseprog{display:flex; align-items:center; gap:10px; margin-top:6px}
+    .coursebar{flex:1; height:10px; background:#28324a; border-radius:999px; overflow:hidden; border:1px solid #3a4b67}
+    .coursebar>span{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--accent),#ffb703)}
+
+    /* Tabs for community */
+    .tabs{display:flex; gap:8px; border-bottom:1px solid var(--border); margin-bottom:10px}
+    .tab{padding:10px 12px; border-radius:10px 10px 0 0; border:1px solid var(--border); border-bottom:none; background:#0f1320; cursor:pointer; font-weight:700}
+    .tab.active{background:#1a2234}
+    .pane{position:relative}
+    .gate{position:relative}
+    .gate .overlay{position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(180deg,#0d111a88,#0d111acc)}
+    .gate .blur{filter:blur(3px); pointer-events:none; user-select:none}
+
+    /* Forms */
+    .field{display:grid; gap:6px; margin-bottom:10px}
+    .input, textarea{padding:10px 12px; background:#131a2a; border:1px solid var(--border); color:var(--text); border-radius:10px; font:inherit}
+
+    /* Modals */
+    .modal{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.6); z-index:50}
+    .dialog{width:min(720px,92vw); background:#0f1320; border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow)}
+    .dialog .head{display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid var(--border)}
+    .dialog .body{padding:14px}
+    .tiers{display:grid; grid-template-columns:repeat(3,1fr); gap:10px}
+    .tier{border:1px solid var(--border); border-radius:12px; padding:12px}
+    .tier input{margin-right:6px}
+
+    .btn{display:inline-flex; align-items:center; gap:8px; padding:10px 14px; border-radius:10px; border:1px solid #3a4b67; background:#1e2a44; color:#fff; cursor:pointer; font-weight:700}
+    .btn.primary{background:var(--accent); color:#111}
+    .btn.neutral{background:#314361}
+
+    /* Misc */
+    .toast{position:fixed; right:16px; bottom:16px; background:#111827; border:1px solid var(--border); padding:10px 14px; border-radius:12px; display:none}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand"><div class="logo">NX</div><span>NEX</span></div>
+      <div class="nav" id="nav">
+        <a href="#home" data-route class="active">🏠 首頁</a>
+        <a href="#events" data-route>📅 活動</a>
+        <a href="#learning" data-route>🎓 課程</a>
+        <a href="#communities" data-route>👥 社群</a>
+      </div>
+      <div class="cta"><button class="btn primary" id="btnCreate">＋ 建立社群</button></div>
+    </aside>
+
+    <!-- Main -->
+    <div>
+      <header class="topbar">
+        <div style="font-weight:800">NEX</div>
+        <div><span id="userBadge" class="badge">未登入</span></div>
+      </header>
+
+      <main>
+        <!-- HOME -->
+        <section class="section" id="view-home">
+          <div class="card" style="margin-bottom:12px;">
+            <div class="badge" style="margin-bottom:8px;">熱門活動</div>
+            <div class="hlist" id="homeEvents"></div>
+          </div>
+          <div class="card" style="margin-bottom:12px;">
+            <div class="badge" style="margin-bottom:8px;">熱門課程</div>
+            <div class="hlist" id="homeCourses"></div>
+          </div>
+          <div class="card">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+              <div class="badge">推薦社群</div>
+              <a class="btn" href="#communities">瀏覽所有社群</a>
+            </div>
+            <div class="hlist" id="homeCommunities"></div>
+          </div>
+        </section>
+
+        <!-- EVENTS -->
+        <section class="section" id="view-events" hidden>
+          <h2 style="margin:0 0 10px">所有活動</h2>
+          <div class="hlist" id="allEvents"></div>
+        </section>
+
+        <!-- LEARNING -->
+        <section class="section" id="view-learning" hidden>
+          <h2 style="margin:0 0 10px">所有課程</h2>
+          <div class="hlist" id="allCourses"></div>
+        </section>
+
+        <!-- COMMUNITIES -->
+        <section class="section" id="view-communities" hidden>
+          <h2 style="margin:0 0 10px">所有社群</h2>
+          <div class="hlist" id="allCommunities"></div>
+        </section>
+
+        <!-- COMMUNITY DETAIL with real tabs + forms -->
+        <section class="section" id="view-community" hidden>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <h2 style="margin:0" id="coName">社群名稱</h2>
+              <div class="muted" id="coMeta" style="font-size:12px"></div>
+            </div>
+            <div>
+              <button class="btn primary" id="btnSubscribe">訂閱社群</button>
+            </div>
+          </div>
+          <div class="tabs">
+            <div class="tab active" data-tab="discuss">討論區</div>
+            <div class="tab" data-tab="learning">線上學習</div>
+            <div class="tab" data-tab="calendar">行事曆</div>
+            <div class="tab" data-tab="members">成員</div>
+          </div>
+
+          <div id="coBody">
+            <!-- DISCUSS -->
+            <div class="pane" data-pane="discuss">
+              <div class="gate" id="gateDiscuss">
+                <div class="blur">
+                  <div class="card" style="margin-bottom:10px;">
+                    <div style="font-weight:700">發布新貼文</div>
+                    <div class="field"><label>標題</label><input id="postTitle" class="input" placeholder="想分享什麼？"></div>
+                    <div class="field"><label>內容</label><textarea id="postBody" rows="3" placeholder="輸入你的想法..." class="input"></textarea></div>
+                    <div style="display:flex; gap:8px; justify-content:flex-end;">
+                      <button class="btn" id="btnResetPost">清除</button>
+                      <button class="btn primary" id="btnSubmitPost">發布</button>
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div style="font-weight:700; margin-bottom:8px;">最近話題</div>
+                    <div id="coPosts"></div>
+                  </div>
+                </div>
+                <div class="overlay">
+                  <div class="card" style="text-align:center; max-width:520px">
+                    <h3 style="margin:0 0 6px">加入方案以開啟討論區</h3>
+                    <p class="muted" style="margin:0 0 12px">（月方案以上解鎖）</p>
+                    <button class="btn primary" id="btnGate1">訂閱社群</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- LEARNING TAB -->
+            <div class="pane" data-pane="learning" hidden>
+              <div class="gate" id="gateLearning">
+                <div class="blur">
+                  <div class="hlist" id="coCourseList"></div>
+                </div>
+                <div class="overlay">
+                  <div class="card" style="text-align:center; max-width:520px">
+                    <h3 style="margin:0 0 6px">加入方案以開啟線上學習</h3>
+                    <p class="muted" style="margin:0 0 12px">（季方案以上解鎖）</p>
+                    <button class="btn primary" id="btnGate2">訂閱社群</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- CALENDAR TAB -->
+            <div class="pane" data-pane="calendar" hidden>
+              <div class="gate" id="gateCalendar">
+                <div class="blur">
+                  <div class="card">
+                    <div class="muted" style="margin-bottom:8px">近期活動</div>
+                    <table style="width:100%; border-collapse:collapse">
+                      <thead><tr><th>日期</th><th>主題</th><th>地點</th><th>剩餘</th><th></th></tr></thead>
+                      <tbody id="coEventTable"></tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="overlay">
+                  <div class="card" style="text-align:center; max-width:520px">
+                    <h3 style="margin:0 0 6px">加入方案以查看行事曆/報名</h3>
+                    <p class="muted" style="margin:0 0 12px">（年方案解鎖）</p>
+                    <button class="btn primary" id="btnGate3">訂閱社群</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MEMBERS TAB -->
+            <div class="pane" data-pane="members" hidden>
+              <div class="gate" id="gateMembers">
+                <div class="blur">
+                  <div class="card">
+                    <div class="muted" style="margin-bottom:8px">成員（示意）</div>
+                    <table style="width:100%; border-collapse:collapse">
+                      <thead><tr><th>名稱</th><th>等級</th></tr></thead>
+                      <tbody id="coMembersTable">
+                        <tr><td>Admin</td><td>管理員</td></tr>
+                        <tr><td>Alice</td><td>成員</td></tr>
+                        <tr><td>Bob</td><td>成員</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="overlay">
+                  <div class="card" style="text-align:center; max-width:520px">
+                    <h3 style="margin:0 0 6px">加入方案以查看成員</h3>
+                    <p class="muted" style="margin:0 0 12px">（年方案解鎖）</p>
+                    <button class="btn primary" id="btnGate4">訂閱社群</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- PLAYER (完整章節/進度) -->
+        <section class="section" id="view-player" hidden>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+            <div>
+              <h2 style="margin:0" id="plTitle">課程標題</h2>
+              <div class="muted" id="plMeta" style="font-size:12px"></div>
+              <div class="courseprog">
+                <span id="plProgressBadge" class="badge">0% 完成</span>
+                <div class="coursebar"><span id="plProgressBar"></span></div>
+              </div>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button class="btn" id="plBack">返回課程</button>
+              <button class="btn primary" id="plGoCommunity">前往社群訂閱以解鎖</button>
+            </div>
+          </div>
+          <div class="player">
+            <div>
+              <div class="screen">播放器（示意）</div>
+              <div class="controls">
+                <span class="badge">00:28 / 12:40</span>
+                <div class="progress"><span></span></div>
+                <button class="btn">1×</button>
+                <button class="btn">字幕</button>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between; margin:8px 0;">
+                <div class="muted">章節清單</div>
+                <label style="display:flex; align-items:center; gap:8px; font-size:14px;">
+                  <input type="checkbox" id="plOnlyTodo" /> 只看未完成
+                </label>
+              </div>
+              <div class="chapters" id="plChapters"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Subscription Modal (only from community) -->
+  <div class="modal" id="subModal">
+    <div class="dialog">
+      <div class="head">
+        <div id="subTitle">訂閱社群</div>
+        <button class="btn" id="subClose">✕</button>
+      </div>
+      <div class="body">
+        <div id="subIntro" class="muted" style="margin-bottom:10px;"></div>
+        <div class="tiers">
+          <label class="tier"><input type="radio" name="tier" value="monthly" checked> 月 NT$<span data-price="monthly">0</span><br><span class="muted">解鎖：討論區</span></label>
+          <label class="tier"><input type="radio" name="tier" value="quarterly"> 季 NT$<span data-price="quarterly">0</span><br><span class="muted">解鎖：討論區＋線上學習</span></label>
+          <label class="tier"><input type="radio" name="tier" value="yearly"> 年 NT$<span data-price="yearly">0</span><br><span class="muted">解鎖：全部＋活動 VIP</span></label>
+        </div>
+        <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+          <button class="btn" id="subCancel">取消</button>
+          <button class="btn primary" id="subConfirm">確認訂閱（示意）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // --- Store ---
+    const store={
+      subscriptions: {}, // communityId -> 'monthly'|'quarterly'|'yearly'
+      onlyTodo:false,
+      progress:{}, // courseId -> [chapterIndex]
+      posts:{}, // communityId -> [{id,title,body,replies:[{id,body}]}]
+      rsvps:{}, // eventId -> true
+      communities:[
+        {id:'c1',name:'羽球俱樂部',city:'台北',desc:'每週二五揪打球',price:{monthly:299,quarterly:699,yearly:1999},img:'https://images.unsplash.com/photo-1605296867304-46d5465a13f1?auto=format&fit=crop&w=200&q=60'},
+        {id:'c2',name:'Strength Lab',city:'台中',desc:'教練研習重訓社群',price:{monthly:349,quarterly:899,yearly:2399},img:'https://images.unsplash.com/photo-1599058917212-d750089bc07f?auto=format&fit=crop&w=200&q=60'},
+        {id:'c3',name:'Mindful Flow',city:'高雄',desc:'瑜伽冥想靜心社',price:{monthly:199,quarterly:549,yearly:1499},img:'https://images.unsplash.com/photo-1594737625785-c73a15f8f5c4?auto=format&fit=crop&w=200&q=60'}
+      ],
+      events:[
+        {id:'e1',title:'肌力工作坊',city:'台北',date:'2025/12/06 14:00',remain:12,community:'c2',img:'https://images.unsplash.com/photo-1579758629938-03607ccdbaba?auto=format&fit=crop&w=200&q=60'},
+        {id:'e2',title:'陰瑜伽靜心',city:'台中',date:'2025/12/12 19:30',remain:8,community:'c3',img:'https://images.unsplash.com/photo-1593810459357-99baf9f81f40?auto=format&fit=crop&w=200&q=60'},
+        {id:'e3',title:'社群營運講座',city:'台北',date:'2025/12/20 10:00',remain:20,community:'c2',img:'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=200&q=60'}
+      ],
+      courses:[
+        {id:'k1',title:'數據化經營入門',level:'入門',lessons:12,community:'c2',chapters:[
+          {i:1, t:'開場與課程導讀', dur:'04:12', lock:false},
+          {i:2, t:'關鍵指標：GMV / LTV / CAC', dur:'12:40', lock:false},
+          {i:3, t:'訂閱與票務漏斗', dur:'09:10', lock:true},
+          {i:4, t:'黑名單與退款治理', dur:'06:50', lock:true},
+          {i:5, t:'案例拆解與作業', dur:'08:35', lock:true}
+        ],img:'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=200&q=60'},
+        {id:'k2',title:'陰瑜伽修復',level:'初階',lessons:8,community:'c3',chapters:[
+          {i:1, t:'基礎呼吸法', dur:'06:10', lock:false},
+          {i:2, t:'修復序列', dur:'10:40', lock:true}
+        ],img:'https://images.unsplash.com/photo-1554311885-23d5f785c6dd?auto=format&fit=crop&w=200&q=60'},
+        {id:'k3',title:'羽球訓練進階',level:'進階',lessons:10,community:'c1',chapters:[
+          {i:1, t:'熱身與移動', dur:'05:20', lock:false},
+          {i:2, t:'交叉步與急停', dur:'11:30', lock:true}
+        ],img:'https://images.unsplash.com/photo-1576277429237-00a8553f6c5b?auto=format&fit=crop&w=200&q=60'}
+      ]
+    };
+
+    // --- Utils ---
+    const $=s=>document.querySelector(s); const $$=s=>Array.from(document.querySelectorAll(s));
+    function toast(msg){ const t=$('#toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1600); }
+    function save(){ localStorage.setItem('nex_v39', JSON.stringify({subscriptions:store.subscriptions, progress:store.progress, onlyTodo:store.onlyTodo, posts:store.posts, rsvps:store.rsvps})); }
+    (function load(){ try{ const d=JSON.parse(localStorage.getItem('nex_v39')); if(d){ store.subscriptions=d.subscriptions||{}; store.progress=d.progress||{}; store.onlyTodo=!!d.onlyTodo; store.posts=d.posts||{}; store.rsvps=d.rsvps||{}; } }catch(e){ console.error(e);} })();
+
+    function countdown(dateStr){
+      const diff=new Date(dateStr)-new Date();
+      if(diff<=0)return'已截止';
+      const days=Math.floor(diff/86400000); const hours=Math.floor((diff%86400000)/3600000);
+      return `倒數 ${days} 天 ${hours} 小時`;
+    }
+
+    // --- Routing ---
+    const routes=['home','events','learning','communities','community','player'];
+    function route(){
+      const raw=(location.hash||'#home').slice(1);
+      const [name,q] = raw.split('?');
+      routes.forEach(r=> $('#view-'+r).hidden = (r!==name));
+      $$('#nav a[data-route]').forEach(a=> a.classList.toggle('active', a.getAttribute('href')==='#'+(name.startsWith('community')?'communities':name)));
+      if(name==='home') renderHome();
+      if(name==='events'){ renderAllEvents(); }
+      if(name==='learning'){ renderAllCourses(); }
+      if(name==='communities'){ renderAllCommunities(); }
+      if(name==='community'){ const id=new URLSearchParams(q||'').get('id'); openCommunity(id||'c1'); }
+      if(name==='player'){ const id=new URLSearchParams(q||'').get('id'); openPlayer(id||'k1'); }
+    }
+    window.addEventListener('hashchange', route);
+
+    // --- Home Rows ---
+    function renderHome(){
+      // events
+      const E=$('#homeEvents'); E.innerHTML='';
+      store.events.forEach(e=>{
+        const c = getCommunity(e.community);
+        const d=document.createElement('div'); d.className='hitem';
+        d.innerHTML=`<div class="thumb" style="background-image:url(${e.img})"></div>
+          <div style="flex:1;">
+            <div style="font-weight:700">${e.title}</div>
+            <div class="muted" style="font-size:12px">${e.city} · ${e.date}</div>
+            <div class="muted" style="font-size:12px">${countdown(e.date)} · 剩餘名額 <span data-remain>${e.remain}</span></div>
+            <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn primary" data-act="book">報名參加</button>
+              <button class="btn" data-act="goCo">查看社群：${c.name}</button>
+            </div>
+          </div>`;
+        d.querySelector('[data-act="book"]').onclick=()=>{
+          const span=d.querySelector('[data-remain]'); let r=Number(span.textContent);
+          if(r<=0){ toast('名額已滿'); return; } r--; span.textContent=r; toast('已加入購票（示意）');
+        };
+        d.querySelector('[data-act="goCo"]').onclick=()=>{ location.hash = '#community?id='+e.community; };
+        E.appendChild(d);
+      });
+
+      // courses
+      const C=$('#homeCourses'); C.innerHTML='';
+      store.courses.forEach(k=>{
+        const c = getCommunity(k.community);
+        const d=document.createElement('div'); d.className='hitem';
+        d.innerHTML=`<div class="thumb" style="background-image:url(${k.img})"></div>
+          <div style="flex:1;">
+            <div style="font-weight:700">${k.title}</div>
+            <div class="muted" style="font-size:12px">${k.level} · ${k.lessons} 單元 · ${c.name}</div>
+            <div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn primary" data-act="play">進入課程</button>
+              <button class="btn" data-act="goCo">查看社群</button>
+            </div>
+          </div>`;
+        d.querySelector('[data-act="play"]').onclick=()=>{ location.hash = '#player?id='+k.id; };
+        d.querySelector('[data-act="goCo"]').onclick=()=>{ location.hash = '#community?id='+k.community; };
+        C.appendChild(d);
+      });
+
+      // communities
+      const M=$('#homeCommunities'); M.innerHTML='';
+      store.communities.forEach(c=>{
+        const tier = store.subscriptions[c.id]||null;
+        const d=document.createElement('div'); d.className='hitem';
+        d.innerHTML=`<div class="thumb" style="background-image:url(${c.img})"></div>
+          <div style="flex:1;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <div style="font-weight:700">${c.name}</div>
+              ${tier? '<span class="badge" style="background:#14341f;border-color:#14532d;color:#b7f7c1">已訂閱 · '+tier+'</span>': ''}
+            </div>
+            <div class="muted" style="font-size:12px">${c.city}</div>
+            <p class="muted" style="font-size:13px; margin:6px 0;">${c.desc}</p>
+            <div class="muted" style="font-size:12px; margin-bottom:6px;">月 NT$${c.price.monthly}｜季 NT$${c.price.quarterly}｜年 NT$${c.price.yearly}</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn primary" data-act="open">進入社群</button>
+            </div>
+          </div>`;
+        d.querySelector('[data-act="open"]').onclick=()=>{ location.hash = '#community?id='+c.id; };
+        M.appendChild(d);
+      });
+    }
+
+    function renderAllEvents(){ const wrap=$('#allEvents'); wrap.innerHTML=''; store.events.forEach(e=>{ const c=getCommunity(e.community); const d=document.createElement('div'); d.className='hitem'; d.innerHTML=`<div class="thumb" style="background-image:url(${e.img})"></div><div style="flex:1;"><div style="font-weight:700">${e.title}</div><div class="muted" style="font-size:12px">${e.city} · ${e.date}</div><div class="muted" style="font-size:12px">${countdown(e.date)} · 剩餘名額 <span data-remain>${e.remain}</span></div><div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;"><button class="btn primary" data-act="book">報名參加</button><button class="btn" data-act="goCo">查看社群：${c.name}</button></div></div>`; d.querySelector('[data-act="book"]').onclick=()=>{ const span=d.querySelector('[data-remain]'); let r=Number(span.textContent); if(r<=0){ toast('名額已滿'); return; } r--; span.textContent=r; toast('已加入購票（示意）'); }; d.querySelector('[data-act="goCo"]').onclick=()=>{ location.hash = '#community?id='+e.community; }; wrap.appendChild(d); }); }
+
+    function renderAllCourses(){ const wrap=$('#allCourses'); wrap.innerHTML=''; store.courses.forEach(k=>{ const c=getCommunity(k.community); const d=document.createElement('div'); d.className='hitem'; d.innerHTML=`<div class="thumb" style="background-image:url(${k.img})"></div><div style="flex:1;"><div style="font-weight:700">${k.title}</div><div class="muted" style="font-size:12px">${k.level} · ${k.lessons} 單元 · ${c.name}</div><div style="margin-top:6px; display:flex; gap:8px; flex-wrap:wrap;"><button class="btn primary" data-act="play">進入課程</button><button class="btn" data-act="goCo">查看社群</button></div></div>`; d.querySelector('[data-act="play"]').onclick=()=>{ location.hash = '#player?id='+k.id; }; d.querySelector('[data-act="goCo"]').onclick=()=>{ location.hash = '#community?id='+k.community; }; wrap.appendChild(d); }); }
+
+    function renderAllCommunities(){ const wrap=$('#allCommunities'); wrap.innerHTML=''; store.communities.forEach(c=>{ const tier=store.subscriptions[c.id]||null; const d=document.createElement('div'); d.className='hitem'; d.innerHTML=`<div class="thumb" style="background-image:url(${c.img})"></div><div style="flex:1;"><div style="display:flex; align-items:center; gap:8px;"><div style="font-weight:700">${c.name}</div>${tier? '<span class=\"badge\" style=\"background:#14341f;border-color:#14532d;color:#b7f7c1\">已訂閱 · '+tier+'</span>':''}</div><div class="muted" style="font-size:12px">${c.city}</div><p class="muted" style="font-size:13px; margin:6px 0;">${c.desc}</p><div class="muted" style="font-size:12px; margin-bottom:6px;">月 NT$${c.price.monthly}｜季 NT$${c.price.quarterly}｜年 NT$${c.price.yearly}</div><div style="display:flex; gap:8px; flex-wrap:wrap;"><button class="btn primary" data-act="open">進入社群</button></div></div>`; d.querySelector('[data-act="open"]').onclick=()=>{ location.hash = '#community?id='+c.id; }; wrap.appendChild(d); }); }
+
+    // --- Community detail with tabs & gating ---
+    let currentCommunity = null;
+    function openCommunity(id){
+      const c=getCommunity(id); if(!c) return;
+      currentCommunity = c;
+      $('#coName').textContent=c.name;
+      $('#coMeta').textContent=`${c.city} · 訂閱方案：月${c.price.monthly}/季${c.price.quarterly}/年${c.price.yearly}`;
+
+      // Tabs
+      $$('.tab').forEach(t=>{
+        t.onclick = ()=>{
+          $$('.tab').forEach(x=>x.classList.remove('active'));
+          t.classList.add('active');
+          const name=t.getAttribute('data-tab');
+          $$('#coBody .pane').forEach(p=> p.hidden = (p.getAttribute('data-pane')!==name));
+        };
+      });
+      $$('.tab').forEach(x=>x.classList.remove('active')); $$('.pane').forEach((p,i)=> p.hidden = i!==0); $$('.tab')[0].classList.add('active');
+
+      // Fill content
+      ensureDemoPosts(c.id);
+      renderCoPosts(c.id);
+      renderCoCourses(c.id);
+      renderCoEvents(c.id);
+      // Gate according to subscription
+      applyCommunityGate();
+
+      // Subscribe button (in community)
+      $('#btnSubscribe').onclick=()=> openSubModal(c);
+      $('#btnGate1').onclick=()=> openSubModal(c);
+      $('#btnGate2').onclick=()=> openSubModal(c);
+      $('#btnGate3').onclick=()=> openSubModal(c);
+      $('#btnGate4').onclick=()=> openSubModal(c);
+
+      // Post form actions
+      $('#btnSubmitPost').onclick = ()=>{
+        const title = (document.getElementById('postTitle').value||'').trim();
+        const body = (document.getElementById('postBody').value||'').trim();
+        if(!title||!body){ toast('請輸入標題與內容'); return; }
+        const arr = (store.posts[c.id] ||= []);
+        arr.unshift({id: 'p'+Date.now(), title, body, replies: []});
+        document.getElementById('postTitle').value='';
+        document.getElementById('postBody').value='';
+        save(); renderCoPosts(c.id); toast('已發布');
+      };
+      $('#btnResetPost').onclick = ()=>{ document.getElementById('postTitle').value=''; document.getElementById('postBody').value=''; };
+    }
+
+    function applyCommunityGate(){
+      const tier = store.subscriptions[currentCommunity.id]||null;
+      const rank={monthly:1, quarterly:2, yearly:3};
+      const r = tier? rank[tier]:0;
+      const gates=[
+        {el:'#gateDiscuss', need:1},
+        {el:'#gateLearning', need:2},
+        {el:'#gateCalendar', need:3},
+        {el:'#gateMembers', need:3},
+      ];
+      gates.forEach(g=>{
+        const gate = $(g.el); if(!gate) return;
+        const unlocked = r>=g.need;
+        gate.querySelector('.overlay').style.display = unlocked? 'none':'grid';
+        gate.querySelector('.blur').style.filter = unlocked? 'none':'blur(3px)';
+        gate.querySelector('.blur').style.pointerEvents = unlocked? 'auto':'none';
+      });
+    }
+
+    // --- Discuss posts & replies ---
+    function ensureDemoPosts(cid){
+      if(!store.posts[cid] || store.posts[cid].length===0){
+        store.posts[cid] = [
+          {id:'p1', title:'新手報到串', body:'歡迎新朋友在此介紹自己！', replies:[{id:'r1', body:'大家好～'},{id:'r2', body:'很高興加入！'}]},
+          {id:'p2', title:'本週練習成果曬單', body:'分享你的進步與心得吧', replies:[]},
+          {id:'p3', title:'器材推薦與團購', body:'推薦好用裝備，或揪團購', replies:[]}
+        ];
+      }
+    }
+
+    function renderCoPosts(cid){
+      const wrap = document.getElementById('coPosts');
+      wrap.innerHTML='';
+      const arr = store.posts[cid]||[];
+      arr.forEach(p=>{
+        const box = document.createElement('div'); box.className='card'; box.style.marginBottom='10px';
+        box.innerHTML = `
+          <div style="font-weight:700; margin-bottom:4px">${p.title}</div>
+          <p class="muted" style="margin:0 0 8px">${p.body}</p>
+          <div id="replies-${p.id}" style="margin:6px 0 8px 0">${p.replies.map(r=>`<div class='muted' style='font-size:13px; margin:4px 0'>↳ ${r.body}</div>`).join('')}</div>
+          <div style="display:flex; gap:6px;">
+            <input class="input" placeholder="回覆內容..." id="inp-${p.id}" />
+            <button class="btn" data-act="reply">回覆</button>
+          </div>
+        `;
+        box.querySelector('[data-act="reply"]').onclick = ()=>{
+          const input = document.getElementById('inp-'+p.id);
+          const txt = (input.value||'').trim(); if(!txt){ toast('請輸入回覆'); return; }
+          p.replies.push({id:'r'+Date.now(), body:txt}); input.value=''; save(); renderCoPosts(cid);
+        };
+        wrap.appendChild(box);
+      });
+    }
+
+    // --- Courses list within community ---
+    function renderCoCourses(id){
+      const list=$('#coCourseList'); list.innerHTML='';
+      store.courses.filter(k=>k.community===id).forEach(k=>{
+        const d=document.createElement('div'); d.className='hitem';
+        d.innerHTML=`<div class="thumb" style="background-image:url(${k.img})"></div>
+          <div style="flex:1;">
+            <div style="font-weight:700">${k.title}</div>
+            <div class="muted" style="font-size:12px">${k.level} · ${k.lessons} 單元</div>
+            <div style="margin-top:6px; display:flex; gap:8px;">
+              <button class="btn primary" data-act="play">進入播放器</button>
+            </div>
+          </div>`;
+        d.querySelector('[data-act="play"]').onclick=()=>{ location.hash = '#player?id='+k.id; };
+        list.appendChild(d);
+      });
+    }
+
+    // --- Calendar with RSVP ---
+    function renderCoEvents(id){
+      const tb=$('#coEventTable'); tb.innerHTML='';
+      store.events.filter(e=>e.community===id).forEach(e=>{
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${e.date}</td><td>${e.title}</td><td>${e.city}</td><td><span data-remain>${e.remain}</span></td><td><button class="btn primary" data-act="rsvp">報名</button></td>`;
+        const btn = tr.querySelector('[data-act="rsvp"]');
+        const remainSpan = tr.querySelector('[data-remain]');
+        if(store.rsvps[e.id]){ btn.textContent='已報名'; btn.disabled=true; }
+        btn.onclick = ()=>{
+          if(store.rsvps[e.id]) return;
+          let r = Number(remainSpan.textContent); if(r<=0){ toast('名額已滿'); return; }
+          r--; remainSpan.textContent=r; store.rsvps[e.id]=true; save(); toast('報名成功（示意）'); btn.textContent='已報名'; btn.disabled=true;
+        };
+        tb.appendChild(tr);
+      });
+    }
+
+    // Subscription modal (only in community)
+    let subTarget=null;
+    function openSubModal(c){
+      subTarget=c;
+      $('#subTitle').textContent='訂閱「'+c.name+'」';
+      $('#subIntro').textContent = '選擇方案以解鎖社群內容與服務';
+      $$('[data-price="monthly"]').forEach(el=> el.textContent=c.price.monthly);
+      $$('[data-price="quarterly"]').forEach(el=> el.textContent=c.price.quarterly);
+      $$('[data-price="yearly"]').forEach(el=> el.textContent=c.price.yearly);
+      const current = store.subscriptions[c.id] || 'monthly';
+      $$('input[name="tier"]').forEach(r=> r.checked = (r.value===current));
+      $('#subModal').style.display='grid';
+    }
+    function closeSub(){ $('#subModal').style.display='none'; }
+    $('#subClose').onclick=closeSub; $('#subCancel').onclick=closeSub;
+    $('#subConfirm').onclick=()=>{
+      if(!subTarget) return;
+      const tier = $$('input[name="tier"]').find(r=>r.checked).value;
+      toast('金流處理中…（示意）');
+      setTimeout(()=>{
+        store.subscriptions[subTarget.id]=tier; save();
+        toast('訂閱成功：'+subTarget.name+'（'+tier+'）');
+        closeSub(); applyCommunityGate(); renderHome();
+      }, 500);
+    };
+
+    // --- Player with chapters ---
+    function openPlayer(id){
+      const k = store.courses.find(x=>x.id===id); if(!k) return;
+      const c = getCommunity(k.community);
+      $('#plTitle').textContent = k.title;
+      $('#plMeta').textContent = `${k.level} · ${k.lessons} 單元 · 所屬社群：${c.name}`;
+      $('#plBack').onclick = ()=>{ location.hash = '#learning'; };
+      $('#plGoCommunity').onclick = ()=>{ location.hash = '#community?id='+k.community; };
+
+      const tier = store.subscriptions[k.community]||null; // 用訂閱方案判定鎖定
+      const hasLearning = tier==='quarterly' || tier==='yearly';
+
+      const onlyTodo = !!store.onlyTodo;
+      const box = $('#plChapters'); box.innerHTML='';
+      const doneSet = new Set((store.progress[id]||[]));
+      k.chapters.forEach(ch=>{
+        const locked = ch.lock && !hasLearning;
+        const done = doneSet.has(ch.i);
+        if(onlyTodo && done) return;
+        const row=document.createElement('div'); row.className='chapter';
+        row.innerHTML = `
+          <div class="badge">${String(ch.i).padStart(2,'0')}</div>
+          <div style="flex:1;">
+            <div style="font-weight:700">${ch.t}</div>
+            <div class="muted" style="font-size:12px">${ch.dur}</div>
+          </div>
+          <span class="check ${done?'':'off'}">${done?'✓ 已完成':'未完成'}</span>
+          <span class="lock ${locked?'locked':'unlocked'}">${locked?'已鎖定':'可觀看'}</span>
+          <button class="btn ${locked?'neutral':'primary'}">${locked?'前往社群訂閱':(done?'重播':'播放')}</button>
+        `;
+        const btn = row.querySelector('button');
+        btn.onclick = ()=>{
+          if(locked){ location.hash = '#community?id='+k.community; return; }
+          alert('播放章節（示意）：'+ch.t);
+          if(!store.progress[id]) store.progress[id]=[];
+          if(!store.progress[id].includes(ch.i)) store.progress[id].push(ch.i);
+          save();
+          openPlayer(id);
+        };
+        box.appendChild(row);
+      });
+      // update progress UI
+      const total = k.chapters.length; const doneCount = (store.progress[id]||[]).length; const pct = Math.round(doneCount/total*100);
+      $('#plProgressBadge').textContent = `${pct}% 完成`;
+      $('#plProgressBar').style.width = pct+'%';
+      // filter checkbox
+      const cb = $('#plOnlyTodo'); cb.checked = onlyTodo; cb.onchange = ()=>{ store.onlyTodo = cb.checked; save(); openPlayer(id); };
+    }
+
+    // helpers
+    function getCommunity(id){ return store.communities.find(x=>x.id===id); }
+
+    // Init
+    (function init(){
+      // sidebar create action
+      const createBtn = document.getElementById('btnCreate');
+      if(createBtn){ createBtn.onclick = ()=>{ location.hash = '#communities'; toast('建立社群表單（示意）：稍後補充欄位'); }; }
+      route(); renderHome();
+    })();
+  </script>
+</body>
+</html>
